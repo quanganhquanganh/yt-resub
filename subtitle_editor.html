@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#fafaf7">
+<title>字幕エディタ · Subtitle Editor</title>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --surface: #ffffff;
+    --surface-2: #f1efe8;
+    --border: #d3d1c7;
+    --border-strong: #b4b2a9;
+    --text: #2c2c2a;
+    --text-muted: #5f5e5a;
+    --text-faint: #888780;
+    --accent: #534ab7;
+    --accent-soft: #eeedfe;
+    --warn: #ba7517;
+    --warn-soft: #faeeda;
+    --danger: #a32d2d;
+    --danger-soft: #fcebeb;
+    --ok: #0f6e56;
+    --ok-soft: #e1f5ee;
+    --radius: 8px;
+    --radius-lg: 12px;
+    --mono: "SF Mono", "Menlo", "Consolas", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a18;
+      --surface: #242422;
+      --surface-2: #2f2f2c;
+      --border: #3d3d3a;
+      --border-strong: #545450;
+      --text: #e8e6e3;
+      --text-muted: #b4b2a9;
+      --text-faint: #888780;
+      --accent: #afa9ec;
+      --accent-soft: #2a2750;
+      --warn: #fac775;
+      --warn-soft: #3d2e10;
+      --danger: #f09595;
+      --danger-soft: #3d1a1a;
+      --ok: #5dcaa5;
+      --ok-soft: #0f3028;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; font-family: var(--sans); color: var(--text); background: var(--bg); font-size: 14px; line-height: 1.5; }
+  header { border-bottom: 0.5px solid var(--border); padding: 12px 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; background: var(--surface); }
+  header h1 { font-size: 16px; font-weight: 500; margin: 0; }
+  header .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-left: auto; }
+  button, .btn { font-family: inherit; font-size: 13px; padding: 6px 12px; border-radius: var(--radius); border: 0.5px solid var(--border-strong); background: var(--surface); color: var(--text); cursor: pointer; transition: background .12s, border-color .12s; }
+  button:hover, .btn:hover { background: var(--surface-2); }
+  button:active { transform: scale(0.98); }
+  button.primary { background: var(--accent); color: white; border-color: var(--accent); }
+  button.primary:hover { filter: brightness(1.1); background: var(--accent); }
+  button.danger { color: var(--danger); border-color: var(--danger); }
+  button.danger:hover { background: var(--danger-soft); }
+  button.icon { padding: 4px 8px; font-size: 12px; }
+  input[type="text"], input[type="url"], input[type="file"], select, textarea {
+    font-family: inherit; font-size: 13px; padding: 6px 10px; border-radius: var(--radius);
+    border: 0.5px solid var(--border-strong); background: var(--surface); color: var(--text);
+  }
+  textarea { resize: vertical; line-height: 1.5; padding: 8px 10px; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .main { display: grid; grid-template-columns: 400px 1fr; gap: 0; min-height: calc(100vh - 58px); }
+  @media (max-width: 900px) { .main { grid-template-columns: 1fr; } }
+  .player-pane { padding: 16px; border-right: 0.5px solid var(--border); background: var(--bg); position: sticky; top: 0; max-height: 100vh; overflow-y: auto; }
+  .player-pane h2 { font-size: 13px; font-weight: 500; color: var(--text-muted); margin: 16px 0 8px; }
+  .player-pane h2:first-child { margin-top: 0; }
+  #youtube-url { width: 100%; margin-bottom: 8px; }
+  #player-container { aspect-ratio: 16/9; width: 100%; background: var(--surface-2); border-radius: var(--radius); overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--text-faint); }
+  #player-container iframe { width: 100%; height: 100%; border: 0; }
+  .player-controls { display: flex; gap: 6px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  .time-readout { font-family: var(--mono); font-size: 13px; color: var(--text-muted); margin-left: auto; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; font-size: 12px; }
+  .stat { background: var(--surface-2); padding: 8px 10px; border-radius: var(--radius); }
+  .stat-label { color: var(--text-muted); font-size: 11px; }
+  .stat-val { font-weight: 500; font-size: 15px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .subs-pane { padding: 16px 20px 80px; overflow-y: auto; min-width: 0; }
+  .subs-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .subs-header input[type="search"] { flex: 1; padding: 6px 10px; font-size: 13px; border-radius: var(--radius); border: 0.5px solid var(--border-strong); background: var(--surface); color: var(--text); }
+  .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); align-items: center; margin-bottom: 12px; padding: 6px 10px; background: var(--surface-2); border-radius: var(--radius); }
+  .filter-bar label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+  .cue-list { display: flex; flex-direction: column; gap: 6px; }
+  .cue-row {
+    display: grid;
+    grid-template-columns: 140px 110px 1fr 110px;
+    gap: 8px;
+    padding: 10px;
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    align-items: start;
+    transition: background .1s, border-color .1s;
+  }
+  .cue-row.active { border-color: var(--accent); background: var(--accent-soft); }
+  .cue-row.flagged { border-left: 3px solid var(--warn); border-radius: 0 var(--radius) var(--radius) 0; padding-left: 8px; }
+  .cue-row.hidden { display: none; }
+  .cue-id { font-family: var(--mono); font-size: 11px; color: var(--text-faint); margin-bottom: 4px; }
+  .cue-times { display: flex; flex-direction: column; gap: 4px; }
+  .cue-times input { width: 100%; font-family: var(--mono); font-size: 12px; padding: 4px 6px; }
+  .cue-speaker { width: 100%; font-size: 13px; padding: 4px 6px; }
+  .cue-text-wrap { display: flex; flex-direction: column; gap: 4px; }
+  .cue-text-wrap textarea { width: 100%; min-height: 48px; font-family: var(--sans); font-size: 15px; line-height: 1.5; }
+  .cue-notes { font-size: 11px; padding: 2px 6px; color: var(--text-muted); }
+  .cue-actions { display: flex; flex-direction: column; gap: 4px; }
+  .cue-actions button { padding: 4px 6px; font-size: 11px; }
+  .cue-flags { margin-top: 4px; display: flex; gap: 4px; flex-wrap: wrap; }
+  .flag {
+    font-size: 10px; padding: 1px 6px; border-radius: 10px;
+    background: var(--warn-soft); color: var(--warn);
+  }
+  .flag.ok { background: var(--ok-soft); color: var(--ok); }
+  .flag.danger { background: var(--danger-soft); color: var(--danger); }
+  .empty { padding: 40px 20px; text-align: center; color: var(--text-faint); border: 0.5px dashed var(--border); border-radius: var(--radius); }
+  .empty strong { color: var(--text); display: block; margin-bottom: 8px; }
+  .footer { border-top: 0.5px solid var(--border); padding: 8px 20px; font-size: 11px; color: var(--text-faint); background: var(--surface); }
+  .footer kbd { font-family: var(--mono); background: var(--surface-2); border: 0.5px solid var(--border); padding: 1px 4px; border-radius: 3px; font-size: 10px; }
+  dialog { border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 20px; max-width: 500px; background: var(--surface); color: var(--text); }
+  dialog::backdrop { background: rgba(0,0,0,0.4); }
+  dialog h3 { margin: 0 0 12px; font-size: 16px; }
+  dialog textarea { width: 100%; min-height: 180px; margin-bottom: 12px; }
+  .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .hint { font-size: 11px; color: var(--text-faint); margin-top: 4px; }
+  .chip {
+    display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px;
+    background: var(--surface-2); color: var(--text-muted); margin-right: 4px;
+  }
+  .capture-btn {
+    padding: 4px 8px; font-size: 11px; line-height: 1;
+    background: var(--surface-2); border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius); cursor: pointer; color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .capture-btn:hover { background: var(--accent-soft); color: var(--accent); }
+  .capture-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .time-field { display: flex; gap: 4px; align-items: stretch; }
+  .time-field input { flex: 1; min-width: 0; }
+
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; min-height: auto; }
+    .player-pane {
+      position: sticky; top: 0; z-index: 20;
+      max-height: none;
+      border-right: none;
+      border-bottom: 0.5px solid var(--border);
+      padding: 10px 12px;
+      background: var(--surface);
+    }
+    #player-container { max-height: 220px; }
+    .stats { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .stat { padding: 6px 8px; }
+    .stat-val { font-size: 13px; }
+    .stat-label { font-size: 10px; }
+    .player-pane h2 { font-size: 11px; margin: 10px 0 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    .subs-pane { padding: 12px 12px 80px; }
+    .cue-row {
+      grid-template-columns: 1fr;
+      gap: 10px;
+      padding: 12px;
+    }
+    .cue-times { flex-direction: row; gap: 6px; }
+    .cue-times > * { flex: 1; }
+    .cue-text-wrap textarea { min-height: 72px; }
+    .cue-actions {
+      flex-direction: row;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .cue-actions button {
+      padding: 8px 10px; font-size: 12px;
+      flex: 1 1 auto; min-width: 72px; min-height: 40px;
+    }
+    .cue-id { font-size: 10px; }
+    .cue-flags { margin-top: 2px; }
+
+    input[type="text"], input[type="url"], input[type="search"],
+    textarea, select { font-size: 16px; }
+    .cue-times input, .cue-notes { font-size: 14px; }
+    .capture-btn { font-size: 11px; padding: 6px 10px; }
+
+    button { min-height: 40px; padding: 8px 12px; }
+    button.icon { padding: 8px 12px; min-height: 38px; font-size: 12px; }
+
+    header { padding: 10px 12px; gap: 8px; }
+    header h1 { font-size: 15px; }
+    header .toolbar { width: 100%; gap: 6px; }
+    header .toolbar button { flex: 1 1 auto; min-width: 0; font-size: 12px; padding: 8px 10px; }
+
+    .subs-header { flex-wrap: wrap; gap: 8px; }
+    .subs-header input[type="search"] { flex: 1 1 100%; padding: 10px; }
+    .filter-bar { font-size: 11px; padding: 8px; gap: 10px; }
+    .footer { font-size: 10px; padding: 6px 12px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>字幕エディタ</h1>
+  <span class="chip" id="project-name">untitled</span>
+  <div class="toolbar">
+    <button id="btn-import">Import SRT/VTT</button>
+    <button id="btn-paste">Paste text</button>
+    <button id="btn-export-srt">Export SRT</button>
+    <button id="btn-export-vtt">Export VTT</button>
+    <button id="btn-export-json" class="primary">Export for mining</button>
+    <button id="btn-clear" class="danger">Clear</button>
+    <input type="file" id="file-input" accept=".srt,.vtt,.txt" style="display:none">
+  </div>
+</header>
+
+<div class="main">
+  <div class="player-pane">
+    <h2>Video source</h2>
+    <div style="display:flex;gap:6px;margin-bottom:6px">
+      <input type="url" id="youtube-url" placeholder="Paste YouTube URL…" style="flex:1">
+      <button id="btn-load-video" class="primary">Load</button>
+    </div>
+    <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center;font-size:11px;color:var(--text-faint)">
+      <span>or local file:</span>
+      <button id="btn-local-video" style="padding:4px 10px;font-size:12px">Choose video…</button>
+      <input type="file" id="local-video-input" accept="video/*,audio/*" style="display:none">
+    </div>
+    <div id="player-status" class="hint" style="margin-bottom:6px;min-height:14px"></div>
+    <div id="player-container">
+      <span>Paste a YouTube URL or pick a local video</span>
+    </div>
+    <div class="player-controls">
+      <button id="btn-play" class="icon">▶ / ⏸</button>
+      <button id="btn-back" class="icon">−2s</button>
+      <button id="btn-fwd" class="icon">+2s</button>
+      <button id="btn-slow" class="icon">0.75×</button>
+      <button id="btn-normal" class="icon">1×</button>
+      <span class="time-readout" id="time-readout">0:00</span>
+    </div>
+
+    <h2>Session</h2>
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-label">Cues</div>
+        <div class="stat-val" id="stat-count">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Flagged</div>
+        <div class="stat-val" id="stat-flagged">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Duration</div>
+        <div class="stat-val" id="stat-duration">0:00</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Speakers</div>
+        <div class="stat-val" id="stat-speakers">0</div>
+      </div>
+    </div>
+
+    <h2>Project</h2>
+    <input type="text" id="project-title" placeholder="e.g. SC:CT Ep03" style="width:100%;margin-bottom:6px">
+    <input type="text" id="source-tag" placeholder="Tag prefix, e.g. sc-ct-ep03" style="width:100%">
+    <div class="hint">Used when exporting for the mining pipeline.</div>
+  </div>
+
+  <div class="subs-pane">
+    <div class="subs-header">
+      <input type="search" id="search" placeholder="Search text or speaker…">
+      <button id="btn-add">+ Add cue</button>
+    </div>
+    <div class="filter-bar">
+      <label><input type="checkbox" id="f-flagged"> only flagged</label>
+      <label><input type="checkbox" id="f-empty"> only empty</label>
+      <label><input type="checkbox" id="f-long"> long (&gt;40 chars)</label>
+      <label><input type="checkbox" id="f-short-dur"> short duration</label>
+      <span style="margin-left:auto" id="filter-count"></span>
+    </div>
+    <div id="cue-list" class="cue-list"></div>
+    <div id="empty-state" class="empty" style="display:none">
+      <strong>No cues yet</strong>
+      Import an SRT/VTT file, paste subtitle text, or click <em>+ Add cue</em> to start.
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  <kbd>Enter</kbd> new cue below · <kbd>⌘/Ctrl+Enter</kbd> split at cursor · <kbd>⌘/Ctrl+Backspace</kbd> merge up · <kbd>⌘/Ctrl+P</kbd> play cue · auto-saved to this browser
+</div>
+
+<dialog id="paste-dialog">
+  <h3>Paste subtitle text</h3>
+  <p style="margin:0 0 8px;font-size:13px;color:var(--text-muted)">SRT, WebVTT, or plain-text (one line per cue). Auto-detected.</p>
+  <textarea id="paste-area" placeholder="1&#10;00:00:12,450 --&gt; 00:00:14,800&#10;目標地点に到達した。&#10;&#10;2&#10;00:00:15,000 --&gt; 00:00:17,200&#10;こちらサム、作戦を開始する。"></textarea>
+  <div class="dialog-actions">
+    <button id="paste-cancel">Cancel</button>
+    <button id="paste-ok" class="primary">Import</button>
+  </div>
+</dialog>
+
+<script>
+
+const state = {
+  cues: [],
+  nextId: 1,
+  projectTitle: "",
+  sourceTag: "",
+  videoUrl: "",
+  videoId: "",
+  player: null,
+  playerReady: false,
+  activeCueId: null,
+  pollTimer: null,
+  filters: { flagged: false, empty: false, long: false, shortDur: false, search: "" },
+};
+
+const STORAGE_KEY = "subtitle_editor_v1";
+
+function saveState() {
+  try {
+    const payload = {
+      cues: state.cues,
+      nextId: state.nextId,
+      projectTitle: state.projectTitle,
+      sourceTag: state.sourceTag,
+      videoUrl: state.videoUrl,
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  } catch (e) { console.warn("save failed", e); }
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    state.cues = d.cues || [];
+    state.nextId = d.nextId || (state.cues.length + 1);
+    state.projectTitle = d.projectTitle || "";
+    state.sourceTag = d.sourceTag || "";
+    state.videoUrl = d.videoUrl || "";
+  } catch (e) { console.warn("load failed", e); }
+}
+
+const debouncedSave = debounce(saveState, 400);
+
+function debounce(fn, ms) {
+  let t; return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+}
+
+function parseTimestamp(s) {
+  if (!s) return 0;
+  s = s.trim().replace(",", ".");
+  const m = s.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?$/);
+  if (!m) return 0;
+  const h = parseInt(m[1] || "0", 10);
+  const mm = parseInt(m[2], 10);
+  const ss = parseInt(m[3], 10);
+  const ms = parseInt((m[4] || "0").padEnd(3, "0"), 10);
+  return h * 3600000 + mm * 60000 + ss * 1000 + ms;
+}
+
+function formatTimestamp(ms, style) {
+  ms = Math.max(0, Math.round(ms));
+  const h = Math.floor(ms / 3600000);
+  const mm = Math.floor((ms % 3600000) / 60000);
+  const ss = Math.floor((ms % 60000) / 1000);
+  const mss = ms % 1000;
+  const hh = String(h).padStart(2, "0");
+  const mmS = String(mm).padStart(2, "0");
+  const ssS = String(ss).padStart(2, "0");
+  const mssS = String(mss).padStart(3, "0");
+  if (style === "srt") return `${hh}:${mmS}:${ssS},${mssS}`;
+  if (style === "vtt") return `${hh}:${mmS}:${ssS}.${mssS}`;
+  if (style === "human") {
+    if (h > 0) return `${h}:${mmS}:${ssS}`;
+    return `${mm}:${ssS}`;
+  }
+  return `${hh}:${mmS}:${ssS}.${mssS}`;
+}
+
+function parseSubtitleText(text) {
+  const trimmed = text.trim();
+  if (!trimmed) return [];
+  if (/^WEBVTT/i.test(trimmed)) return parseVTT(trimmed);
+  if (/\d+:\d+:\d+[,.]\d+\s+-->/.test(trimmed)) return parseSRT(trimmed);
+  return parsePlainText(trimmed);
+}
+
+function parseSRT(text) {
+  const blocks = text.replace(/\r\n/g, "\n").split(/\n\n+/);
+  const cues = [];
+  for (const block of blocks) {
+    const lines = block.split("\n").filter(Boolean);
+    if (lines.length < 2) continue;
+    let timingLine = lines[0];
+    let textStart = 1;
+    if (/^\d+$/.test(lines[0].trim()) && lines[1]) {
+      timingLine = lines[1];
+      textStart = 2;
+    }
+    const m = timingLine.match(/(\d+:\d+:\d+[,.]\d+)\s*-->\s*(\d+:\d+:\d+[,.]\d+)/);
+    if (!m) continue;
+    const text = lines.slice(textStart).join("\n").trim();
+    const [speaker, body] = extractSpeaker(text);
+    cues.push({
+      id: state.nextId++,
+      startMs: parseTimestamp(m[1]),
+      endMs: parseTimestamp(m[2]),
+      speaker: speaker,
+      text: body,
+      notes: "",
+    });
+  }
+  return cues;
+}
+
+function parseVTT(text) {
+  text = text.replace(/\r\n/g, "\n").replace(/^WEBVTT.*?\n\n/s, "");
+  return parseSRT(text);
+}
+
+function parsePlainText(text) {
+  const lines = text.split(/\n+/).map(l => l.trim()).filter(Boolean);
+  const cues = [];
+  let t = 0;
+  for (const line of lines) {
+    const [speaker, body] = extractSpeaker(line);
+    const durMs = Math.max(2000, Math.min(6000, body.length * 200));
+    cues.push({
+      id: state.nextId++,
+      startMs: t,
+      endMs: t + durMs,
+      speaker: speaker,
+      text: body,
+      notes: "",
+    });
+    t += durMs + 200;
+  }
+  return cues;
+}
+
+function extractSpeaker(text) {
+  const m = text.match(/^\s*([^\s:：]{1,20})[::]\s*(.+)$/s);
+  if (m && /^[A-Za-z\u30A0-\u30FF\u3040-\u309F\u4E00-\u9FFF]+$/.test(m[1])) {
+    return [m[1].trim(), m[2].trim()];
+  }
+  return ["", text.trim()];
+}
+
+function exportSRT() {
+  return state.cues.map((c, i) => {
+    const text = c.speaker ? `${c.speaker}: ${c.text}` : c.text;
+    return `${i + 1}\n${formatTimestamp(c.startMs, "srt")} --> ${formatTimestamp(c.endMs, "srt")}\n${text}`;
+  }).join("\n\n");
+}
+
+function exportVTT() {
+  const body = state.cues.map((c, i) => {
+    const text = c.speaker ? `<v ${c.speaker}>${c.text}` : c.text;
+    return `${i + 1}\n${formatTimestamp(c.startMs, "vtt")} --> ${formatTimestamp(c.endMs, "vtt")}\n${text}`;
+  }).join("\n\n");
+  return `WEBVTT\n\n${body}`;
+}
+
+function exportMiningJSON() {
+  return JSON.stringify({
+    project: state.projectTitle || "untitled",
+    source_tag: state.sourceTag || "",
+    video_url: state.videoUrl || "",
+    exported_at: new Date().toISOString(),
+    cue_count: state.cues.length,
+    cues: state.cues.map((c, i) => ({
+      index: i + 1,
+      id: c.id,
+      start_ms: c.startMs,
+      end_ms: c.endMs,
+      duration_ms: c.endMs - c.startMs,
+      speaker: c.speaker || null,
+      sentence: c.text,
+      notes: c.notes || null,
+      source_ref: buildSourceRef(i + 1, c.startMs),
+    })),
+  }, null, 2);
+}
+
+function buildSourceRef(index, startMs) {
+  const prefix = state.sourceTag || state.projectTitle || "clip";
+  return `${prefix} · ${formatTimestamp(startMs, "human")}`;
+}
+
+function downloadFile(filename, text) {
+  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 500);
+}
+
+function getYouTubeId(url) {
+  if (!url) return "";
+  const patterns = [
+    /[?&]v=([a-zA-Z0-9_-]{11})/,
+    /youtu\.be\/([a-zA-Z0-9_-]{11})/,
+    /youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/,
+    /youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/,
+  ];
+  for (const p of patterns) {
+    const m = url.match(p);
+    if (m) return m[1];
+  }
+  return "";
+}
+
+function setPlayerStatus(msg, kind) {
+  const el = document.getElementById("player-status");
+  if (!el) return;
+  el.textContent = msg || "";
+  el.style.color = kind === "error" ? "var(--danger)" : kind === "ok" ? "var(--ok)" : "var(--text-faint)";
+}
+
+function loadYouTubeAPI(cb) {
+  if (window.YT && window.YT.Player) { cb(); return; }
+  if (window._ytApiLoading) { window._ytApiCallbacks.push(cb); return; }
+  window._ytApiLoading = true;
+  window._ytApiCallbacks = [cb];
+  setPlayerStatus("Loading YouTube player…");
+  const tag = document.createElement("script");
+  tag.src = "https://www.youtube.com/iframe_api";
+  tag.onerror = () => {
+    setPlayerStatus("Failed to load YouTube API. Check your network or browser extensions.", "error");
+    window._ytApiLoading = false;
+  };
+  document.head.appendChild(tag);
+  window.onYouTubeIframeAPIReady = () => {
+    window._ytApiCallbacks.forEach(fn => fn());
+    window._ytApiCallbacks = [];
+  };
+  setTimeout(() => {
+    if (!window.YT || !window.YT.Player) {
+      setPlayerStatus("YouTube API took too long. Try again or check blockers (uBlock, privacy extensions).", "error");
+    }
+  }, 8000);
+}
+
+function initPlayer(videoId) {
+  cleanupPlayer();
+  const container = document.getElementById("player-container");
+  container.innerHTML = '<div id="player" style="width:100%;height:100%"></div>';
+  state.videoId = videoId;
+  state.playerReady = false;
+  setPlayerStatus("Loading video: " + videoId);
+  loadYouTubeAPI(() => {
+    try {
+      state.player = new YT.Player("player", {
+        videoId: videoId,
+        playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
+        events: {
+          onReady: () => {
+            state.playerReady = true;
+            setPlayerStatus("Ready — " + videoId, "ok");
+            startPoll();
+          },
+          onError: (e) => {
+            let msg = "Player error " + e.data;
+            if (e.data === 101 || e.data === 150 || e.data === 153) {
+              msg += " — this video blocks embedding. Download with yt-dlp and use 'Choose video…' below.";
+            } else if (e.data === 100) {
+              msg += " — video not found or private.";
+            } else if (e.data === 2) {
+              msg += " — bad video ID.";
+            }
+            setPlayerStatus(msg, "error");
+          },
+        },
+      });
+    } catch (err) {
+      setPlayerStatus("Player init failed: " + err.message, "error");
+    }
+  });
+}
+
+function makeLocalVideoAdapter(videoEl, sourceLabel) {
+  return {
+    __isLocal: true,
+    __el: videoEl,
+    __label: sourceLabel,
+    getCurrentTime() { return videoEl.currentTime || 0; },
+    getPlayerState() { return videoEl.paused ? 2 : 1; },
+    playVideo() { videoEl.play().catch(e => setPlayerStatus("Play blocked: " + e.message, "error")); },
+    pauseVideo() { videoEl.pause(); },
+    seekTo(seconds) { videoEl.currentTime = Math.max(0, seconds); },
+    setPlaybackRate(rate) { videoEl.playbackRate = rate; },
+    destroy() {
+      try {
+        if (videoEl.src && videoEl.src.startsWith("blob:")) URL.revokeObjectURL(videoEl.src);
+        videoEl.remove();
+      } catch (e) {}
+    },
+  };
+}
+
+function cleanupPlayer() {
+  stopPoll();
+  if (state.player) {
+    try {
+      if (state.player.destroy) state.player.destroy();
+    } catch (e) {}
+  }
+  state.player = null;
+  state.playerReady = false;
+}
+
+function initLocalPlayer(file) {
+  cleanupPlayer();
+  const container = document.getElementById("player-container");
+  const video = document.createElement("video");
+  video.src = URL.createObjectURL(file);
+  video.controls = true;
+  video.playsInline = true;
+  video.setAttribute("playsinline", "");
+  video.preload = "metadata";
+  video.style.cssText = "width:100%;height:100%;display:block;background:#000";
+  container.innerHTML = "";
+  container.appendChild(video);
+  state.player = makeLocalVideoAdapter(video, file.name);
+  state.playerReady = true;
+  state.videoId = "local:" + file.name;
+  setPlayerStatus("Local: " + file.name, "ok");
+  startPoll();
+}
+
+function handleVideoLoadRequest() {
+  const url = document.getElementById("youtube-url").value.trim();
+  state.videoUrl = url;
+  if (!url) {
+    setPlayerStatus("Paste a URL first.", "error");
+    return;
+  }
+  const id = getYouTubeId(url);
+  if (!id) {
+    setPlayerStatus("Couldn't find a video ID in that URL. Expected youtube.com/watch?v=… or youtu.be/…", "error");
+    document.getElementById("player-container").innerHTML = '<span>Invalid URL</span>';
+    return;
+  }
+  initPlayer(id);
+  saveState();
+}
+
+function startPoll() {
+  stopPoll();
+  state.pollTimer = setInterval(() => {
+    if (!state.playerReady || !state.player || !state.player.getCurrentTime) return;
+    const t = state.player.getCurrentTime() * 1000;
+    document.getElementById("time-readout").textContent = formatTimestamp(t, "human");
+    highlightActive(t);
+  }, 250);
+}
+
+function stopPoll() { if (state.pollTimer) clearInterval(state.pollTimer); state.pollTimer = null; }
+
+function highlightActive(tMs) {
+  const active = state.cues.find(c => tMs >= c.startMs && tMs < c.endMs);
+  const id = active ? active.id : null;
+  if (id === state.activeCueId) return;
+  state.activeCueId = id;
+  document.querySelectorAll(".cue-row").forEach(r => {
+    r.classList.toggle("active", r.dataset.id == id);
+  });
+}
+
+function seekTo(ms) {
+  if (!state.playerReady) return;
+  state.player.seekTo(ms / 1000, true);
+  state.player.playVideo();
+}
+
+function playCue(cue) {
+  if (!state.playerReady) return;
+  state.player.seekTo(cue.startMs / 1000, true);
+  state.player.playVideo();
+}
+
+function computeFlags(cue) {
+  const flags = [];
+  const text = cue.text || "";
+  const len = text.length;
+  const dur = cue.endMs - cue.startMs;
+  if (!text.trim()) flags.push({ kind: "empty", label: "empty" });
+  if (len > 40) flags.push({ kind: "long", label: `${len} chars` });
+  if (dur < 800 && len > 5) flags.push({ kind: "shortDur", label: "rushed" });
+  if (dur < 0) flags.push({ kind: "invalid", label: "end < start", danger: true });
+  if (text.includes("[音楽]") || text.includes("[Music]") || text.includes("♪")) flags.push({ kind: "music", label: "music cue" });
+  if (/\(.+?\)/.test(text) && text.length < 12) flags.push({ kind: "sfx", label: "sfx?" });
+  return flags;
+}
+
+function renderAll() {
+  const list = document.getElementById("cue-list");
+  const empty = document.getElementById("empty-state");
+  list.innerHTML = "";
+  if (state.cues.length === 0) {
+    empty.style.display = "block";
+    updateStats();
+    return;
+  }
+  empty.style.display = "none";
+
+  const fragment = document.createDocumentFragment();
+  let visible = 0;
+  for (const cue of state.cues) {
+    const el = renderCue(cue);
+    const match = cueMatchesFilter(cue);
+    if (!match) el.classList.add("hidden");
+    else visible++;
+    fragment.appendChild(el);
+  }
+  list.appendChild(fragment);
+  document.getElementById("filter-count").textContent =
+    visible !== state.cues.length ? `${visible} of ${state.cues.length}` : "";
+  updateStats();
+}
+
+function cueMatchesFilter(cue) {
+  const f = state.filters;
+  if (f.search) {
+    const q = f.search.toLowerCase();
+    const hay = `${cue.text} ${cue.speaker || ""}`.toLowerCase();
+    if (!hay.includes(q)) return false;
+  }
+  const flags = computeFlags(cue);
+  if (f.empty && !flags.some(x => x.kind === "empty")) return false;
+  if (f.long && !flags.some(x => x.kind === "long")) return false;
+  if (f.shortDur && !flags.some(x => x.kind === "shortDur")) return false;
+  if (f.flagged && flags.length === 0) return false;
+  return true;
+}
+
+function renderCue(cue) {
+  const row = document.createElement("div");
+  row.className = "cue-row";
+  row.dataset.id = cue.id;
+  if (state.activeCueId === cue.id) row.classList.add("active");
+  const flags = computeFlags(cue);
+  if (flags.length > 0) row.classList.add("flagged");
+
+  const speakers = [...new Set(state.cues.map(c => c.speaker).filter(Boolean))];
+  const speakerOptions = speakers.map(s => `<option value="${escapeHtml(s)}">`).join("");
+
+  row.innerHTML = `
+    <div>
+      <div class="cue-id">#${cue.id}</div>
+      <div class="cue-times">
+        <div class="time-field">
+          <input class="t-start" type="text" value="${formatTimestamp(cue.startMs, "vtt")}" aria-label="Start time">
+          <button class="capture-btn cap-start" title="Set start from player time">now</button>
+        </div>
+        <div class="time-field">
+          <input class="t-end" type="text" value="${formatTimestamp(cue.endMs, "vtt")}" aria-label="End time">
+          <button class="capture-btn cap-end" title="Set end from player time">now</button>
+        </div>
+      </div>
+      <div class="cue-flags">
+        ${flags.map(f => `<span class="flag ${f.danger ? 'danger' : ''}">${f.label}</span>`).join("")}
+      </div>
+    </div>
+    <div>
+      <input class="cue-speaker" type="text" list="speakers-datalist" placeholder="Speaker" value="${escapeHtml(cue.speaker || "")}">
+      <input class="cue-notes" type="text" placeholder="notes" value="${escapeHtml(cue.notes || "")}">
+    </div>
+    <div class="cue-text-wrap">
+      <textarea class="cue-text" rows="2">${escapeHtml(cue.text)}</textarea>
+    </div>
+    <div class="cue-actions">
+      <button class="act-play">▶ play</button>
+      <button class="act-seek">⇥ seek</button>
+      <button class="act-merge">↥ merge up</button>
+      <button class="act-split">⇳ split</button>
+      <button class="act-delete danger">✕ delete</button>
+    </div>
+  `;
+
+  row.querySelector(".t-start").addEventListener("change", e => {
+    cue.startMs = parseTimestamp(e.target.value);
+    renderAll(); debouncedSave();
+  });
+  row.querySelector(".t-end").addEventListener("change", e => {
+    cue.endMs = parseTimestamp(e.target.value);
+    renderAll(); debouncedSave();
+  });
+  row.querySelector(".cue-speaker").addEventListener("change", e => {
+    cue.speaker = e.target.value.trim();
+    debouncedSave();
+    updateStats();
+  });
+  row.querySelector(".cue-notes").addEventListener("change", e => {
+    cue.notes = e.target.value;
+    debouncedSave();
+  });
+  const textArea = row.querySelector(".cue-text");
+  textArea.addEventListener("input", e => {
+    cue.text = e.target.value;
+    debouncedSave();
+    updateStats();
+  });
+  textArea.addEventListener("keydown", e => handleTextKey(e, cue, textArea));
+
+  row.querySelector(".act-play").addEventListener("click", () => playCue(cue));
+  row.querySelector(".act-seek").addEventListener("click", () => seekTo(cue.startMs));
+  row.querySelector(".act-merge").addEventListener("click", () => mergeUp(cue));
+  row.querySelector(".act-split").addEventListener("click", () => {
+    const pos = textArea.selectionStart;
+    splitCue(cue, pos);
+  });
+  row.querySelector(".act-delete").addEventListener("click", () => {
+    if (confirm(`Delete cue #${cue.id}?`)) deleteCue(cue);
+  });
+  row.querySelector(".cap-start").addEventListener("click", () => captureTime(cue, "start", row));
+  row.querySelector(".cap-end").addEventListener("click", () => captureTime(cue, "end", row));
+
+  return row;
+}
+
+function captureTime(cue, which, row) {
+  if (!state.playerReady || !state.player || !state.player.getCurrentTime) {
+    setPlayerStatus("Player not ready — load a video first.", "error");
+    return;
+  }
+  const t = Math.round(state.player.getCurrentTime() * 1000);
+  if (which === "start") {
+    cue.startMs = t;
+    if (cue.endMs < t) cue.endMs = t + 2000;
+    row.querySelector(".t-start").value = formatTimestamp(t, "vtt");
+    row.querySelector(".t-end").value = formatTimestamp(cue.endMs, "vtt");
+  } else {
+    cue.endMs = t;
+    row.querySelector(".t-end").value = formatTimestamp(t, "vtt");
+  }
+  debouncedSave();
+  updateStats();
+  const flagsBar = row.querySelector(".cue-flags");
+  const flags = computeFlags(cue);
+  flagsBar.innerHTML = flags.map(f => `<span class="flag ${f.danger ? 'danger' : ''}">${f.label}</span>`).join("");
+  row.classList.toggle("flagged", flags.length > 0);
+}
+
+function handleTextKey(e, cue, textArea) {
+  const meta = e.metaKey || e.ctrlKey;
+  if (meta && e.key === "Enter") {
+    e.preventDefault();
+    splitCue(cue, textArea.selectionStart);
+  } else if (meta && e.key === "Backspace" && textArea.value === "") {
+    e.preventDefault();
+    mergeUp(cue);
+  } else if (meta && (e.key === "p" || e.key === "P")) {
+    e.preventDefault();
+    playCue(cue);
+  } else if (e.key === "Enter" && !e.shiftKey && !meta) {
+    const atEnd = textArea.selectionStart === textArea.value.length;
+    if (atEnd) {
+      e.preventDefault();
+      addCueAfter(cue);
+    }
+  }
+}
+
+function addCue() {
+  const last = state.cues[state.cues.length - 1];
+  const startMs = last ? last.endMs + 100 : 0;
+  const cue = {
+    id: state.nextId++,
+    startMs: startMs,
+    endMs: startMs + 3000,
+    speaker: last ? last.speaker : "",
+    text: "",
+    notes: "",
+  };
+  state.cues.push(cue);
+  renderAll(); debouncedSave();
+  focusCue(cue.id);
+}
+
+function addCueAfter(prev) {
+  const idx = state.cues.findIndex(c => c.id === prev.id);
+  const startMs = prev.endMs + 100;
+  const cue = {
+    id: state.nextId++,
+    startMs: startMs,
+    endMs: startMs + 2500,
+    speaker: prev.speaker,
+    text: "",
+    notes: "",
+  };
+  state.cues.splice(idx + 1, 0, cue);
+  renderAll(); debouncedSave();
+  focusCue(cue.id);
+}
+
+function splitCue(cue, cursorPos) {
+  const text = cue.text;
+  if (cursorPos === undefined || cursorPos <= 0 || cursorPos >= text.length) {
+    cursorPos = Math.floor(text.length / 2);
+  }
+  const before = text.slice(0, cursorPos).trim();
+  const after = text.slice(cursorPos).trim();
+  const totalDur = cue.endMs - cue.startMs;
+  const splitPoint = cue.startMs + Math.floor(totalDur * (cursorPos / text.length));
+  const idx = state.cues.findIndex(c => c.id === cue.id);
+  cue.text = before;
+  cue.endMs = splitPoint;
+  const newCue = {
+    id: state.nextId++,
+    startMs: splitPoint,
+    endMs: cue.endMs + totalDur,
+    speaker: cue.speaker,
+    text: after,
+    notes: "",
+  };
+  newCue.endMs = state.cues[idx]?.endMs + totalDur - (splitPoint - cue.startMs);
+  const origEnd = cue.startMs + totalDur;
+  newCue.endMs = origEnd;
+  state.cues.splice(idx + 1, 0, newCue);
+  renderAll(); debouncedSave();
+  focusCue(newCue.id);
+}
+
+function mergeUp(cue) {
+  const idx = state.cues.findIndex(c => c.id === cue.id);
+  if (idx === 0) return;
+  const prev = state.cues[idx - 1];
+  prev.text = [prev.text, cue.text].filter(Boolean).join(" ");
+  prev.endMs = cue.endMs;
+  state.cues.splice(idx, 1);
+  renderAll(); debouncedSave();
+  focusCue(prev.id);
+}
+
+function deleteCue(cue) {
+  state.cues = state.cues.filter(c => c.id !== cue.id);
+  renderAll(); debouncedSave();
+}
+
+function focusCue(id) {
+  requestAnimationFrame(() => {
+    const row = document.querySelector(`.cue-row[data-id="${id}"]`);
+    if (!row) return;
+    const ta = row.querySelector(".cue-text");
+    if (ta) { ta.focus(); ta.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  });
+}
+
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function updateStats() {
+  document.getElementById("stat-count").textContent = state.cues.length;
+  let flagged = 0;
+  let totalDur = 0;
+  for (const c of state.cues) {
+    if (computeFlags(c).length > 0) flagged++;
+    totalDur += Math.max(0, c.endMs - c.startMs);
+  }
+  document.getElementById("stat-flagged").textContent = flagged;
+  document.getElementById("stat-duration").textContent = formatTimestamp(totalDur, "human");
+  const speakers = new Set(state.cues.map(c => c.speaker).filter(Boolean));
+  document.getElementById("stat-speakers").textContent = speakers.size;
+}
+
+document.getElementById("btn-import").addEventListener("click", () => document.getElementById("file-input").click());
+document.getElementById("file-input").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const text = await file.text();
+  const newCues = parseSubtitleText(text);
+  if (newCues.length === 0) { alert("No cues detected. Try pasting manually via 'Paste text'."); return; }
+  if (state.cues.length > 0 && !confirm(`Replace existing ${state.cues.length} cues?`)) return;
+  state.cues = newCues;
+  if (!state.projectTitle) {
+    state.projectTitle = file.name.replace(/\.(srt|vtt|txt)$/i, "");
+    document.getElementById("project-title").value = state.projectTitle;
+    document.getElementById("project-name").textContent = state.projectTitle;
+  }
+  renderAll(); saveState();
+  e.target.value = "";
+});
+
+const pasteDialog = document.getElementById("paste-dialog");
+document.getElementById("btn-paste").addEventListener("click", () => {
+  document.getElementById("paste-area").value = "";
+  pasteDialog.showModal();
+});
+document.getElementById("paste-cancel").addEventListener("click", () => pasteDialog.close());
+document.getElementById("paste-ok").addEventListener("click", () => {
+  const text = document.getElementById("paste-area").value;
+  const newCues = parseSubtitleText(text);
+  if (newCues.length === 0) { alert("No cues detected."); return; }
+  if (state.cues.length > 0 && !confirm(`Replace existing ${state.cues.length} cues?`)) return;
+  state.cues = newCues;
+  pasteDialog.close();
+  renderAll(); saveState();
+});
+
+document.getElementById("btn-export-srt").addEventListener("click", () => {
+  const name = (state.projectTitle || "subtitles") + ".srt";
+  downloadFile(name, exportSRT());
+});
+document.getElementById("btn-export-vtt").addEventListener("click", () => {
+  const name = (state.projectTitle || "subtitles") + ".vtt";
+  downloadFile(name, exportVTT());
+});
+document.getElementById("btn-export-json").addEventListener("click", () => {
+  const name = (state.projectTitle || "subtitles") + ".mining.json";
+  downloadFile(name, exportMiningJSON());
+});
+document.getElementById("btn-clear").addEventListener("click", () => {
+  if (!confirm("Clear all cues? (Export first if you want to keep them.)")) return;
+  state.cues = []; state.nextId = 1;
+  renderAll(); saveState();
+});
+document.getElementById("btn-add").addEventListener("click", addCue);
+
+document.getElementById("btn-load-video").addEventListener("click", handleVideoLoadRequest);
+document.getElementById("youtube-url").addEventListener("keydown", e => {
+  if (e.key === "Enter") { e.preventDefault(); handleVideoLoadRequest(); }
+});
+document.getElementById("youtube-url").addEventListener("input", e => {
+  state.videoUrl = e.target.value.trim();
+  debouncedSave();
+});
+document.getElementById("btn-local-video").addEventListener("click", () => {
+  document.getElementById("local-video-input").click();
+});
+document.getElementById("local-video-input").addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  initLocalPlayer(file);
+  e.target.value = "";
+});
+document.getElementById("project-title").addEventListener("input", e => {
+  state.projectTitle = e.target.value.trim();
+  document.getElementById("project-name").textContent = state.projectTitle || "untitled";
+  debouncedSave();
+});
+document.getElementById("source-tag").addEventListener("input", e => {
+  state.sourceTag = e.target.value.trim();
+  debouncedSave();
+});
+
+document.getElementById("btn-play").addEventListener("click", () => {
+  if (!state.playerReady) return;
+  const s = state.player.getPlayerState();
+  if (s === 1) state.player.pauseVideo(); else state.player.playVideo();
+});
+document.getElementById("btn-back").addEventListener("click", () => {
+  if (!state.playerReady) return;
+  state.player.seekTo(state.player.getCurrentTime() - 2, true);
+});
+document.getElementById("btn-fwd").addEventListener("click", () => {
+  if (!state.playerReady) return;
+  state.player.seekTo(state.player.getCurrentTime() + 2, true);
+});
+document.getElementById("btn-slow").addEventListener("click", () => {
+  if (state.playerReady) state.player.setPlaybackRate(0.75);
+});
+document.getElementById("btn-normal").addEventListener("click", () => {
+  if (state.playerReady) state.player.setPlaybackRate(1);
+});
+
+document.getElementById("search").addEventListener("input", e => {
+  state.filters.search = e.target.value.trim();
+  renderAll();
+});
+for (const [id, key] of [["f-flagged", "flagged"], ["f-empty", "empty"], ["f-long", "long"], ["f-short-dur", "shortDur"]]) {
+  document.getElementById(id).addEventListener("change", e => {
+    state.filters[key] = e.target.checked;
+    renderAll();
+  });
+}
+
+loadState();
+document.getElementById("project-title").value = state.projectTitle;
+document.getElementById("source-tag").value = state.sourceTag;
+document.getElementById("youtube-url").value = state.videoUrl;
+document.getElementById("project-name").textContent = state.projectTitle || "untitled";
+
+if (location.protocol === "file:") {
+  setPlayerStatus("Running from file:// — if the player doesn't load, serve this file over http (e.g. 'python -m http.server').");
+}
+
+if (state.videoUrl) {
+  const id = getYouTubeId(state.videoUrl);
+  if (id) initPlayer(id);
+}
+renderAll();
+
+</script>
+</body>
+</html>
