@@ -20,9 +20,19 @@ Haiku) → ranked Anki CSV.
 ## Quick start
 
 ```bash
-pip install janome wordfreq mecab-python3 unidic-lite ipadic anthropic
+pip install janome wordfreq mecab-python3 unidic-lite ipadic anthropic yt-dlp
 python miner_v2.py
 ```
+
+## Download a YouTube video
+
+```bash
+python download.py "https://www.youtube.com/watch?v=VIDEO_ID"
+```
+
+Downloads to `./downloads/`: the `.mp4`, Japanese `.vtt` subtitles (manual
+preferred, auto-generated fallback), and an `.info.json` metadata file.
+Import the `.vtt` into `subtitle_editor.html` to clean subtitles before mining.
 
 Output goes to `anki_cards.csv` and stdout.
 
